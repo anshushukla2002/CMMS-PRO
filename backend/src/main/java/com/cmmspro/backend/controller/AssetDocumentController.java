@@ -13,6 +13,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -21,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -42,7 +44,7 @@ public class AssetDocumentController {
         return userRepository.findByUsername(username).orElseThrow(() -> new RuntimeException("User not found"));
     }
 
-    // 1. UPLOAD DOCUMENT
+    // 1. UPLOAD DOCUMENT (NOW SECURED WITH FIREWALL)
     @PostMapping("/{id}/documents")
     public ResponseEntity<?> uploadDocument(
             @PathVariable Long id,
@@ -55,13 +57,37 @@ public class AssetDocumentController {
             File directory = new File(UPLOAD_DIR);
             if (!directory.exists()) directory.mkdirs();
 
-            String originalName = file.getOriginalFilename();
-            String fileName = System.currentTimeMillis() + "-" + originalName;
-            Path filePath = Paths.get(UPLOAD_DIR + fileName);
-            Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+            // --- SECURITY FIREWALL START ---
 
-            String fileType = originalName != null && originalName.contains(".")
-                    ? originalName.substring(originalName.lastIndexOf(".") + 1).toLowerCase() : "";
+            // 1. Strip out path traversal characters (like ../)
+            String rawFileName = file.getOriginalFilename();
+            if (rawFileName == null) rawFileName = "unknown_file";
+            String cleanFileName = StringUtils.cleanPath(rawFileName);
+
+            if (cleanFileName.contains("..")) {
+                return ResponseEntity.status(400).body(Map.of("error", "Security Violation: Path Traversal Detected."));
+            }
+
+            // 2. Enforce strict file extension whitelisting
+            String fileType = "";
+            int dotIndex = cleanFileName.lastIndexOf('.');
+            if (dotIndex > 0) {
+                fileType = cleanFileName.substring(dotIndex + 1).toLowerCase();
+            }
+
+            List<String> allowedExtensions = Arrays.asList("pdf", "jpg", "jpeg", "png", "docx", "xlsx", "xls", "csv", "txt");
+            if (!allowedExtensions.contains(fileType)) {
+                return ResponseEntity.status(400).body(Map.of("error", "Security Violation: Executable or unsupported files are strictly prohibited."));
+            }
+
+            // 3. Prevent file overwriting and sanitize the final name (remove spaces/special characters)
+            String sanitizedName = cleanFileName.replaceAll("[^a-zA-Z0-9\\.\\-]", "_");
+            String finalFileName = System.currentTimeMillis() + "-" + sanitizedName;
+
+            // --- SECURITY FIREWALL END ---
+
+            Path filePath = Paths.get(UPLOAD_DIR + finalFileName);
+            Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
 
             // FIX: Parse the JSON string from React into a Java List
             List<Long> allowedUsersList = null;
@@ -72,7 +98,7 @@ public class AssetDocumentController {
 
             AssetDocument doc = new AssetDocument();
             doc.setAssetId(id);
-            doc.setFileName(originalName);
+            doc.setFileName(sanitizedName); // Save the clean name for display
             doc.setFilePath(filePath.toString());
             doc.setFileType(fileType);
             doc.setUploadedBy(user.getId());

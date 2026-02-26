@@ -81,21 +81,21 @@ const AppLayout = ({ children }) => {
   }, [fetchNotifications]);
 
   // --- 2. BACK BUTTON KILLER (NETBANKING STYLE) ---
-  useEffect(() => {
-      const handleBackButton = (e) => {
-          performLogout();
-      };
-      window.addEventListener("popstate", handleBackButton);
-      return () => window.removeEventListener("popstate", handleBackButton);
-  }, []);
-
-  // --- 3. REFRESH KILLER (BFCache) ---
-  useEffect(() => {
-      const handlePageShow = (event) => {
-          if (event.persisted || (window.performance && window.performance.navigation.type === 1)) {
-              performLogout();
-          }
-      };
+  // useEffect(() => {
+  //     const handleBackButton = (e) => {
+  //         performLogout();
+  //     };
+  //     window.addEventListener("popstate", handleBackButton);
+  //     return () => window.removeEventListener("popstate", handleBackButton);
+  // }, []);
+  //
+  // // --- 3. REFRESH KILLER (BFCache) ---
+  // useEffect(() => {
+  //     const handlePageShow = (event) => {
+  //         if (event.persisted || (window.performance && window.performance.navigation.type === 1)) {
+  //             performLogout();
+  //         }
+  //     };
       window.addEventListener('pageshow', handlePageShow);
       return () => window.removeEventListener('pageshow', handlePageShow);
   }, []);

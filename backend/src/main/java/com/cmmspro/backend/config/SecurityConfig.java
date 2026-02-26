@@ -30,11 +30,9 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/api/users/**").permitAll()
-                        .requestMatchers("/api/permits/**").permitAll()
-                        .anyRequest().authenticated()
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // Allow browser pre-flight checks
+                        .requestMatchers("/api/auth/**").permitAll()            // Allow ONLY Login/Logout to be public
+                        .anyRequest().authenticated()                           // EVERYTHING else is strictly locked
                 )
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
@@ -47,12 +45,8 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         CorsConfiguration config = new CorsConfiguration();
 
-        // 1. MUST BE TRUE FOR COOKIES
         config.setAllowCredentials(true);
-
-        // 2. MUST BE THE EXACT REACT URL (Browsers block "*" when credentials are true)
         config.setAllowedOrigins(Arrays.asList("https://localhost:5173"));
-
         config.addAllowedHeader("*");
         config.addAllowedMethod("*");
 

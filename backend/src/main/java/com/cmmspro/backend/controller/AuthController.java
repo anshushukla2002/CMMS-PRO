@@ -43,7 +43,7 @@ public class AuthController {
             // --- THE MAGIC COOKIE ---
             ResponseCookie cookie = ResponseCookie.from("jwt", token)
                     .httpOnly(true)
-                    .secure(false) // Set to true when you move to HTTPS in production!
+                    .secure(true) // Set to true when you move to HTTPS in production!
                     .path("/")
                     .maxAge(12 * 60 * 60) // 12 hours
                     .sameSite("Strict")
